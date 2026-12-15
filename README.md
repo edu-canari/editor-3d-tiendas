@@ -10,6 +10,3 @@ Aplicación web interactiva de gráficos 3D para diseñar, distribuir y evaluar 
 
 ## 2. Cómo Ejecutar el Proyecto (Lab. 05 o PC local)
 No requiere compilación ni dependencias externas pesadas:
-1. Clonar el repositorio:
-   ```bash
-   git clone <>
