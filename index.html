@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editor 3D de Tiendas · UNAJMA</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>Editor 3D de Tiendas</strong>
+      <span>UNAJMA · Gráfica por Computadora</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="btnUndo" class="btn" title="Deshacer (Ctrl+Z)">↶ Deshacer</button>
+      <button id="btnClear" class="btn btn-danger" title="Vaciar la hoja actual">🗑 Limpiar hoja</button>
+      <button id="btnNew" class="btn" title="Restaurar hojas de ejemplo">Escena ejemplo</button>
+      <button id="btnSave" class="btn">Guardar JSON</button>
+      <button id="btnLoad" class="btn">Cargar JSON</button>
+      <input id="fileInput" type="file" accept=".json,application/json" hidden />
+      <button id="btnExportPng" class="btn btn-primary">Exportar PNG</button>
+      <button id="btnToggleMath" class="btn btn-math active">∑ Modelo Matemático</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- PANEL IZQUIERDO -->
+    <aside class="panel panel-left">
+      <section class="block">
+        <h3>HERRAMIENTAS</h3>
+        <div class="tool-grid">
+          <button id="toolSelect" class="tool-btn active" data-tool="select">
+            <span>Seleccionar</span>
+            <kbd>V</kbd>
+          </button>
+          <button id="toolWall" class="tool-btn" data-tool="wall">
+            <span>Muros</span>
+            <kbd>W</kbd>
+          </button>
+        </div>
+      </section>
+
+      <section class="block">
+        <h3>MOBILIARIO</h3>
+        <div id="catalogList" class="catalog-list"></div>
+      </section>
+
+      <section class="block">
+        <h3>CONTROLES</h3>
+        <ul class="controls-help">
+          <li><kbd>Clic izq.</kbd><span>seleccionar / mover objeto</span></li>
+          <li><kbd>Arrastre</kbd><span>orbitar (fondo) o usar manejadores</span></li>
+          <li><kbd>Clic der.</kbd><span>orbitar / cancelar muro</span></li>
+          <li><kbd>Shift+arr.</kbd><span>desplazar la vista</span></li>
+          <li><kbd>F</kbd><span>enfocar selección</span></li>
+          <li><kbd>R / Shift+R</kbd><span>rotar ±15°</span></li>
+          <li><kbd>Flechas</kbd><span>mover / desplazar vista</span></li>
+          <li><kbd>Ctrl+Z / D / Supr</kbd><span>deshacer / duplicar / borrar</span></li>
+        </ul>
+      </section>
+    </aside>
+
+    <!-- LIENZO 3D CENTRAL + HOJAS TIPO EXCEL -->
+    <section class="stage">
+      <div class="canvas-wrap">
+        <canvas id="glCanvas"></canvas>
+
+        <div class="view-switcher">
+          <button id="viewPersp" class="view-btn active">Perspectiva</button>
+          <button id="viewPlan" class="view-btn">Planta</button>
+          <button id="viewFront" class="view-btn">Frente</button>
+        </div>
+
+        <div id="toastMsg" class="toast" hidden></div>
+
+        <div class="status-bar">
+          <span>Cursor <strong id="stCursor">—</strong></span>
+          <span>Objetos <strong id="stCounts">0 + 0 muros</strong></span>
+          <span>Distancia <strong id="stDist">14.5 m</strong></span>
+          <span><strong id="stFps">0</strong> FPS</span>
+        </div>
+      </div>
+
+      <!-- BARRA DE HOJAS TIPO EXCEL -->
+      <nav class="sheets-bar" aria-label="Hojas de modelos">
+        <button id="btnAddSheet" class="sheet-add-btn" title="Abrir nueva hoja">+</button>
+        <div id="sheetsTabs" class="sheets-tabs"></div>
+      </nav>
+    </section>
+
+    <!-- PANEL DERECHO -->
+    <aside class="panel panel-right">
+      <section id="mathHud" class="block math-side-card">
+        <div class="math-hud-header">
+          <div>
+            <span class="math-badge" id="mathOpBadge">RAYO / CÁMARA</span>
+            <strong id="mathTitle">Transformaciones 3D</strong>
+          </div>
+          <button id="btnCloseMath" class="btn-icon" title="Ocultar panel matemático">✕</button>
+        </div>
+
+        <div class="math-side-body">
+          <div class="math-col">
+            <div class="math-section-title">Ecuaciones y Variables Activas</div>
+            <pre id="mathEquations" class="math-code"></pre>
+          </div>
+          <div class="math-col">
+            <div class="math-section-title">Matriz 4×4 Activa (Column-Major)</div>
+            <div id="mathMatrixGrid" class="matrix-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="block">
+        <h3>PROPIEDADES</h3>
+        <div id="propEmpty" class="prop-hint">
+          Selecciona un objeto o un muro para ver y editar sus propiedades. Los puntos naranja (esquinas) cambian el tamaño; el punto verde gira el objeto; los puntos celestes de un muro mueven sus extremos.
+        </div>
+
+        <div id="propObject" hidden>
+          <div class="prop-header-row">
+            <strong id="propTypeLabel">Objeto</strong>
+            <div class="prop-mini-actions">
+              <button id="btnDup" class="btn btn-sm" title="Duplicar (Ctrl+D)">Duplicar</button>
+              <button id="btnDel" class="btn btn-sm btn-danger" title="Eliminar (Supr)">Borrar</button>
+            </div>
+          </div>
+
+          <div class="field-grid-2">
+            <label class="field">
+              <span>X (m)</span>
+              <input id="inpX" type="number" step="0.1" />
+            </label>
+            <label class="field">
+              <span>Z (m)</span>
+              <input id="inpZ" type="number" step="0.1" />
+            </label>
+          </div>
+
+          <div id="rowElevation" class="field">
+            <span>Elevación Y (m)</span>
+            <input id="inpE" type="number" step="0.1" min="0" max="4" />
+          </div>
+
+          <div id="rowRotation" class="field">
+            <div class="field-top">
+              <span>Rotación (°)</span>
+              <span id="rotValueLabel">0°</span>
+            </div>
+            <div class="rot-controls">
+              <input id="rngRot" type="range" min="-180" max="180" step="1" />
+              <input id="inpRot" type="number" step="5" />
+            </div>
+          </div>
+
+          <div id="rowDims" class="field-grid-3">
+            <label class="field">
+              <span>Ancho (m)</span>
+              <input id="inpW" type="number" step="0.1" min="0.2" max="20" />
+            </label>
+            <label class="field">
+              <span>Alto (m)</span>
+              <input id="inpH" type="number" step="0.1" min="0.2" max="10" />
+            </label>
+            <label class="field">
+              <span>Prof. (m)</span>
+              <input id="inpD" type="number" step="0.1" min="0.2" max="20" />
+            </label>
+          </div>
+
+          <div id="rowColor" class="field">
+            <span>Color principal</span>
+            <input id="inpColor" type="color" />
+          </div>
+        </div>
+
+        <div id="propWall" hidden>
+          <div class="prop-header-row">
+            <strong>Muro</strong>
+            <div class="prop-mini-actions">
+              <button id="btnDupWall" class="btn btn-sm">Duplicar</button>
+              <button id="btnDelWall" class="btn btn-sm btn-danger">Borrar</button>
+            </div>
+          </div>
+          <div class="field-grid-2">
+            <label class="field">
+              <span>X1 (m)</span>
+              <input id="inpX1" type="number" step="0.1" />
+            </label>
+            <label class="field">
+              <span>Z1 (m)</span>
+              <input id="inpZ1" type="number" step="0.1" />
+            </label>
+            <label class="field">
+              <span>X2 (m)</span>
+              <input id="inpX2" type="number" step="0.1" />
+            </label>
+            <label class="field">
+              <span>Z2 (m)</span>
+              <input id="inpZ2" type="number" step="0.1" />
+            </label>
+          </div>
+          <div class="field-grid-2">
+            <label class="field">
+              <span>Alto (m)</span>
+              <input id="inpWallH" type="number" step="0.1" min="0.5" max="8" />
+            </label>
+            <label class="field">
+              <span>Espesor (m)</span>
+              <input id="inpWallT" type="number" step="0.05" min="0.05" max="1" />
+            </label>
+          </div>
+          <div class="prop-summary">
+            Longitud: <strong id="wallLengthLabel">0.00 m</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="block">
+        <h3>ESCENA Y NUEVOS DATOS</h3>
+        <div class="field-grid-2">
+          <label class="field">
+            <span>Piso ancho (m)</span>
+            <input id="inpFloorW" type="number" step="0.5" min="2" max="50" />
+          </label>
+          <label class="field">
+            <span>Piso fondo (m)</span>
+            <input id="inpFloorD" type="number" step="0.5" min="2" max="50" />
+          </label>
+        </div>
+
+        <label class="check-row">
+          <input id="chkSnap" type="checkbox" checked />
+          <span>Ajustar a cuadrícula (Snap)</span>
+        </label>
+
+        <label class="field">
+          <span>Paso de Snap</span>
+          <select id="selSnapStep">
+            <option value="0.1">0.10 m</option>
+            <option value="0.25">0.25 m</option>
+            <option value="0.5" selected>0.50 m</option>
+            <option value="1">1.00 m</option>
+          </select>
+        </label>
+
+        <label class="check-row">
+          <input id="chkGrid" type="checkbox" checked />
+          <span>Mostrar cuadrícula</span>
+        </label>
+
+        <label class="check-row">
+          <input id="chkShadows" type="checkbox" checked />
+          <span>Sombras de contacto</span>
+        </label>
+      </section>
+    </aside>
+  </main>
+
+  <script src="js/math4.js"></script>
+  <script src="js/catalog.js"></script>
+  <script src="js/state-engine.js"></script>
+  <script src="js/webgl-render.js"></script>
+  <script src="js/interaction-ui.js"></script>
+</body>
+</html>
